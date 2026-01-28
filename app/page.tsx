@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { geocodeAddress } from './actions';
+import dynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
 import {
     Scan,
@@ -134,14 +135,68 @@ export default function Page() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [copied, setCopied] = useState(false);
+    const [placeholder, setPlaceholder] = useState('ENTER TARGET ADDRESS');
 
-    const handleCopy = () => {
+    React.useEffect(() => {
+        const handleResize = () => {
+            if (window.innerWidth < 640) {
+                setPlaceholder('ENTER ADDRESS');
+            } else {
+                setPlaceholder('ENTER TARGET ADDRESS');
+            }
+        };
+
+        // Initial check
+        handleResize();
+
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
+
+    const handleCopy = async () => {
         if (!result) return;
         const text = `${parseFloat(result.lat).toFixed(6)}, ${parseFloat(result.lon).toFixed(6)}`;
-        navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+
+        try {
+            if (navigator?.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+            } else {
+                // Fallback for mobile/older browsers/non-secure contexts
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+
+                // Ensure it doesn't break layout
+                textArea.style.position = "fixed";
+                textArea.style.left = "-9999px";
+                textArea.style.top = "0";
+
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+
+                try {
+                    document.execCommand('copy');
+                } catch (err) {
+                    console.error('Fallback copy failed', err);
+                }
+
+                document.body.removeChild(textArea);
+            }
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch (err) {
+            console.error('Failed to copy', err);
+        }
     };
+
+    // Lazy load Map to avoid SSR issues with Leaflet
+    const Map = React.useMemo(() => dynamic(
+        () => import('@/app/components/Map'),
+        {
+            loading: () => <div className="h-full w-full bg-zinc-950 flex items-center justify-center text-zinc-800 animate-pulse">Initializing Global Grid...</div>,
+            ssr: false
+        }
+    ), []);
 
     // Handle Search
     // Handle Search: Triggers the server action 'geocodeAddress'
@@ -182,17 +237,14 @@ export default function Page() {
                 </div>
 
                 <div className="flex items-center gap-6">
-                    <div className="hidden md:flex gap-6 text-xs text-zinc-400 tracking-wide">
-                        <span className="hover:text-white cursor-pointer transition-colors duration-200">TELEMETRY</span>
-                        <span className="hover:text-white cursor-pointer transition-colors duration-200">ARCHIVE</span>
-                    </div>
                     <a
                         href="https://mutabie.ca"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="hidden md:flex items-center gap-2 border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-white/10 transition-colors duration-75 rounded-md"
+                        className="flex items-center gap-2 border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-white/10 transition-colors duration-75 rounded-md"
                     >
-                        <span>Learn More</span>
+                        <span className="hidden sm:inline">Learn More</span>
+                        <span className="sm:hidden">More</span>
                         <ArrowRight className="h-3 w-3" />
                     </a>
                 </div>
@@ -203,7 +255,7 @@ export default function Page() {
 
                 {/* 1. Hero / Search Module (Left Large) */}
                 <BentoCard
-                    className="col-span-1 md:col-span-4 md:row-span-2 min-h-[400px]"
+                    className="col-span-1 md:col-span-4 md:row-span-2 min-h-[280px] md:min-h-[400px]"
                     title="Target Acquisition"
                     icon={Crosshair}
                 >
@@ -224,7 +276,7 @@ export default function Page() {
                                     type="text"
                                     value={query}
                                     onChange={(e) => setQuery(e.target.value)}
-                                    placeholder="ENTER TARGET ADDRESS"
+                                    placeholder={placeholder}
                                     className="w-full bg-zinc-950/50 border border-white/10 p-4 pl-12 text-sm font-mono text-white placeholder:text-zinc-700 outline-none focus:border-orange-500/50 transition-colors duration-200 rounded-md"
                                 />
                                 <Terminal className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-600 group-focus-within:text-orange-500 transition-colors" />
@@ -249,34 +301,26 @@ export default function Page() {
                 </BentoCard>
 
                 {/* 2. Visualization Core (Center Large - Animation) */}
+                {/* 2. Map Visualization Core (Center Large) */}
                 <BentoCard
-                    className="col-span-1 md:col-span-5 md:row-span-2 min-h-[400px] relative group"
+                    className="col-span-1 md:col-span-5 md:row-span-2 min-h-[280px] md:min-h-[400px] relative group p-0"
                     headerAction={
                         <div className="flex gap-1">
-                            <div className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse shadow-[0_0_5px_rgba(34,197,94,0.5)]" />
-                            <div className="h-1.5 w-1.5 rounded-full bg-zinc-700" />
+                            <div className="h-1.5 w-1.5 rounded-full bg-red-500 animate-[pulse_2s_infinite]" />
                             <div className="h-1.5 w-1.5 rounded-full bg-zinc-700" />
                         </div>
                     }
                 >
-                    <OrbitAnimation />
-
-                    {/* Overlay Stats */}
-                    <div className="absolute bottom-0 left-0 right-0 border-t border-white/10 bg-zinc-900/80 backdrop-blur-md p-4 flex justify-between items-center">
-                        <div className="flex flex-col">
-                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Network Status</span>
-                            <span className="font-mono text-xs text-green-500">OPTIMAL</span>
-                        </div>
-                        <div className="flex flex-col items-end">
-                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Latency</span>
-                            <span className="font-mono text-xs text-white">12ms</span>
-                        </div>
-                    </div>
+                    <Map
+                        lat={result ? parseFloat(result.lat) : undefined}
+                        lon={result ? parseFloat(result.lon) : undefined}
+                        label={result?.display_name}
+                    />
                 </BentoCard>
 
                 {/* 3. Data Output (Right Vertical) */}
                 <BentoCard
-                    className="col-span-1 md:col-span-3 md:row-span-3"
+                    className="col-span-1 md:col-span-3 md:row-span-3 min-h-[280px] md:min-h-0"
                     title="Telemetry Data"
                     icon={Database}
                 >
@@ -323,26 +367,24 @@ export default function Page() {
                 </BentoCard>
 
                 {/* 4. Bottom Info Tiles */}
-                <BentoCard className="col-span-1 md:col-span-3 p-6" title="System Load">
-                    <div className="p-4">
-                        <div className="text-2xl font-mono text-white mb-2">24%</div>
-                        <div className="w-full h-1 bg-zinc-800 rounded-full overflow-hidden">
-                            <div className="h-full w-[24%] bg-white/50" />
+                <BentoCard className="col-span-1 md:col-span-4 min-h-[150px] relative overflow-hidden" title="Network Status">
+                    {/* Mini Orbit Animation for simplified view */}
+                    <div className="absolute inset-0 opacity-50 pointer-events-none">
+                        <OrbitAnimation />
+                    </div>
+                    <div className="relative z-10 p-4 flex flex-col items-start justify-end h-full">
+                        <div className="flex items-center gap-2 mb-1">
+                            <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.8)]" />
+                            <span className="text-xs font-mono text-white">ONLINE</span>
                         </div>
+                        <span className="text-[10px] text-zinc-500">UPLINK STABLE</span>
                     </div>
                 </BentoCard>
 
-                <BentoCard className="col-span-1 md:col-span-3 p-6" title="Active Nodes">
-                    <div className="p-4 flex items-baseline gap-2">
-                        <span className="text-2xl font-mono text-white">4</span>
-                        <span className="text-xs text-zinc-500">/ 12 REGIONS</span>
-                    </div>
-                </BentoCard>
-
-                <div className="col-span-1 md:col-span-3 flex items-center justify-center">
-                    <div className="text-[10px] text-zinc-600 uppercase tracking-[0.3em] flex gap-4 rotate-90 md:rotate-0">
+                <div className="col-span-1 md:col-span-5 flex items-center justify-center p-6 border border-white/5 rounded-md bg-zinc-900/20 backdrop-blur-sm">
+                    <div className="text-[10px] text-zinc-600 uppercase tracking-[0.3em] flex flex-col sm:flex-row gap-2 sm:gap-4 text-center sm:text-left items-center">
                         <span>EST. 2026</span>
-                        <span>//</span>
+                        <span className="hidden sm:inline">//</span>
                         <span>MUTABIE CANADA INC.</span>
                     </div>
                 </div>
