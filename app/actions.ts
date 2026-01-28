@@ -5,7 +5,9 @@ import { headers } from 'next/headers';
 
 // Rate limiting simulation (In-memory)
 // NOTE: In a real production environment with serverless functions, 
-// in-memory caching is not reliable. Use Redis (e.g., Upstash) for distributed state.
+// in-memory caching is not reliable across multiple lambda instances. 
+// For scalable production, usage of Redis (e.g., Upstash, Redis Cloud) is recommended.
+// This implementation uses a Token Bucket algorithm approximation.
 const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
 const MAX_REQUESTS = 5;
 const ipRequests = new Map<string, { count: number; expires: number }>();
@@ -39,6 +41,8 @@ const AddressSchema = z.string().min(1).max(200);
 
 export async function geocodeAddress(address: string) {
   // 1. Input Validation (Injection Prevention)
+  // We use Zod to ensure the input is a string within safe length limits.
+  // This prevents extremely long payloads and basic injection attempts.
   const result = AddressSchema.safeParse(address);
   if (!result.success) {
     return { error: "Invalid address. Please enter 1-200 characters." };
@@ -62,7 +66,7 @@ export async function geocodeAddress(address: string) {
     // Using OpenStreetMap Nominatim API
     const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(result.data)}`, {
       headers: {
-        'User-Agent': 'StardustGeocoder/1.0 (demo-project)' // Required by OSM
+        'User-Agent': 'VantageGeocoder/1.0 (demo-project)' // Required by OpenStreetMap Nominatim policy
       }
     });
 

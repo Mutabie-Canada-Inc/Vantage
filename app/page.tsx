@@ -1,16 +1,152 @@
-'use client'
+'use client';
 
 import { useState } from 'react';
 import { geocodeAddress } from './actions';
-import { Rocket, MapPin, AlertCircle, Loader2, Globe } from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+    Scan,
+    MapPin,
+    Crosshair,
+    Orbit,
+    Activity,
+    Maximize2,
+    Terminal,
+    ArrowRight,
+    Database,
+    Copy,
+    Check
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
+import React from 'react';
 
-export default function Home() {
+// --- Components ---
+
+// BentoCard: A reusable grid item component implementing the "Bento Grid" design system.
+// - Supports optional titles, icons, and header actions.
+// - Uses relative positioning for corner accents.
+function BentoCard({
+    children,
+    className,
+    title,
+    icon: Icon,
+    headerAction
+}: {
+    children: React.ReactNode;
+    className?: string;
+    title?: string;
+    icon?: React.ElementType;
+    headerAction?: React.ReactNode;
+}) {
+    return (
+        <div className={cn(
+            "group relative flex flex-col overflow-hidden rounded-md border border-white/5 bg-zinc-900/50 backdrop-blur-xl transition-all hover:border-white/10",
+            className
+        )}>
+            {/* Corner accents: Visual flair for the 'technical' aesthetic */}
+            <div className="absolute left-0 top-0 h-2 w-2 border-l border-t border-white/10" />
+            <div className="absolute right-0 top-0 h-2 w-2 border-r border-t border-white/10" />
+            <div className="absolute bottom-0 left-0 h-2 w-2 border-b border-l border-white/10" />
+            <div className="absolute bottom-0 right-0 h-2 w-2 border-b border-r border-white/10" />
+
+            {(title || Icon) && (
+                <div className="flex items-center justify-between border-b border-white/5 px-4 py-3">
+                    <div className="flex items-center gap-2">
+                        {Icon && <Icon className="h-4 w-4 text-orange-500" />}
+                        {title && <h3 className="text-xs font-semibold tracking-widest text-zinc-400 uppercase">{title}</h3>}
+                    </div>
+                    {headerAction}
+                </div>
+            )}
+            <div className="flex-1 p-0">
+                {children}
+            </div>
+        </div>
+    );
+}
+
+function OrbitAnimation() {
+    return (
+        <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black/40">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(249,115,22,0.05),transparent_70%)]" />
+
+            {/* Grid Lines */}
+            <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:50px_50px]" />
+
+            {/* Rotating Rings */}
+            {[1, 2, 3].map((i) => (
+                <motion.div
+                    key={i}
+                    className="absolute rounded-full border border-white/5"
+                    style={{
+                        width: `${i * 120}px`,
+                        height: `${i * 120}px`,
+                    }}
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 20 + i * 10, repeat: Infinity, ease: "linear" }}
+                />
+            ))}
+
+            {/* Center "Debris" Clearing Animation */}
+            <motion.div
+                className="absolute h-40 w-40"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+            >
+                {[...Array(6)].map((_, i) => (
+                    <motion.div
+                        key={i}
+                        className="absolute left-1/2 top-1/2 h-0.5 w-1/2 origin-left bg-gradient-to-r from-orange-500/0 via-orange-500/50 to-orange-500/0"
+                        style={{ rotate: i * 60 }}
+                        animate={{
+                            width: ["0%", "50%", "0%"],
+                            opacity: [0, 1, 0],
+                        }}
+                        transition={{
+                            duration: 3,
+                            repeat: Infinity,
+                            delay: i * 0.2,
+                            ease: "easeInOut"
+                        }}
+                    />
+                ))}
+            </motion.div>
+
+            <div className="relative z-10 flex flex-col items-center gap-2">
+                <Activity className="h-8 w-8 text-orange-500" />
+                <span className="font-mono text-[10px] tracking-[0.2em] text-orange-500">SYSTEM ACTIVE</span>
+            </div>
+        </div>
+    );
+}
+
+function StatsRow({ label, value }: { label: string, value: string }) {
+    return (
+        <div className="flex items-center justify-between border-b border-white/5 py-2 last:border-0 hover:bg-white/5 px-4 transition-colors duration-75">
+            <span className="text-xs text-zinc-500">{label}</span>
+            <span className="font-mono text-sm text-zinc-200">{value}</span>
+        </div>
+    );
+}
+
+export default function Page() {
     const [query, setQuery] = useState('');
     const [result, setResult] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [copied, setCopied] = useState(false);
 
+    const handleCopy = () => {
+        if (!result) return;
+        const text = `${parseFloat(result.lat).toFixed(6)}, ${parseFloat(result.lon).toFixed(6)}`;
+        navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
+
+    // Handle Search
+    // Handle Search: Triggers the server action 'geocodeAddress'
+    // - Resets previous errors and results before fetching.
+    // - Toggles 'loading' state to disable the button during transit.
     async function handleSearch(e: React.FormEvent) {
         e.preventDefault();
         if (!query.trim()) return;
@@ -19,6 +155,7 @@ export default function Home() {
         setError('');
         setResult(null);
 
+        // Call the Server Action (defined in actions.ts)
         const res = await geocodeAddress(query);
 
         setLoading(false);
@@ -30,103 +167,187 @@ export default function Home() {
     }
 
     return (
-        <main className="min-h-screen flex flex-col items-center justify-center p-4 relative z-10 font-sans">
-            {/* Header */}
-            <div className="text-center mb-12 animate-in fade-in slide-in-from-top-4 duration-700">
-                <h1 className="text-6xl md:text-8xl font-black bg-clip-text text-transparent bg-gradient-to-r from-primary via-secondary to-accent mb-4 drop-shadow-[0_0_15px_rgba(0,255,255,0.5)] select-none">
-                    STARDUST
-                </h1>
-                <p className="text-xl md:text-2xl text-muted-foreground font-light tracking-wide">
-                    Universal Coordinate Locator
-                </p>
-            </div>
+        <main className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8 font-sans overflow-x-hidden">
 
-            {/* Search Form */}
-            <div className="w-full max-w-xl mb-12 relative z-20">
-                <form onSubmit={handleSearch} className="relative group">
-                    <div className="absolute -inset-1 bg-gradient-to-r from-primary to-accent rounded-xl blur opacity-25 group-hover:opacity-75 transition duration-500"></div>
-                    <div className="relative flex items-center bg-card/80 backdrop-blur border border-white/10 rounded-xl overflow-hidden shadow-2xl">
-                        <MapPin className="ml-4 text-primary h-6 w-6 shrink-0" />
-                        <input
-                            type="text"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            placeholder="Enter planetary address..."
-                            className="w-full bg-transparent p-4 text-lg text-foreground placeholder:text-muted-foreground focus:outline-none"
-                        />
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="p-4 bg-primary/10 hover:bg-primary/20 text-primary transition-colors disabled:opacity-50 border-l border-white/5"
-                        >
-                            {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Rocket className="h-6 w-6" />}
-                        </button>
+            {/* Top Navigation Bar (Z-Pattern Start) */}
+            <header className="mb-8 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center bg-white/5">
+                        <Orbit className="h-4 w-4 text-orange-500" />
                     </div>
-                </form>
-                {error && (
-                    <div className="mt-4 p-4 bg-red-950/50 border border-red-500/50 rounded-lg flex items-center text-red-200 animate-in fade-in slide-in-from-top-2 backdrop-blur-md">
-                        <AlertCircle className="h-5 w-5 mr-2 shrink-0" />
-                        {error}
-                    </div>
-                )}
-            </div>
-
-            {/* Results */}
-            {result && (
-                <div className="w-full max-w-2xl bg-card/40 backdrop-blur-md border border-white/10 rounded-2xl p-8 shadow-2xl animate-in zoom-in-95 duration-500">
-                    <div className="grid md:grid-cols-2 gap-8 items-center">
-                        <div>
-                            <h2 className="text-xs font-bold text-accent tracking-[0.2em] uppercase mb-2">Coordinates Locked</h2>
-                            <div className="text-5xl font-mono text-white mb-6 tracking-tighter shadow-black drop-shadow-sm">
-                                <div className="flex justify-between items-baseline mb-2">
-                                    <span className="text-base text-muted-foreground font-sans tracking-normal">LAT</span>
-                                    <span className="text-primary">{parseFloat(result.lat).toFixed(4)}°</span>
-                                </div>
-                                <div className="flex justify-between items-baseline">
-                                    <span className="text-base text-muted-foreground font-sans tracking-normal">LON</span>
-                                    <span className="text-secondary">{parseFloat(result.lon).toFixed(4)}°</span>
-                                </div>
-                            </div>
-                            <div className="space-y-2 text-sm text-muted-foreground border-t border-white/5 pt-4">
-                                <div className="flex items-start gap-2">
-                                    <Globe className="h-4 w-4 mt-1 text-primary shrink-0" />
-                                    <span className="break-words line-clamp-2">{result.display_name}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Visual Decor */}
-                        <div className="h-48 rounded-xl bg-black/50 border border-white/5 relative overflow-hidden flex items-center justify-center group cursor-pointer select-none">
-                            <div className="absolute inset-0 bg-[linear-gradient(rgba(14,165,233,0.1)_1px,transparent_1px),linear-gradient(90deg,rgba(14,165,233,0.1)_1px,transparent_1px)] bg-[size:20px_20px] opacity-20"></div>
-
-                            {/* Radar Scan Effect */}
-                            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/5 to-transparent h-[10px] w-full animate-[scan_3s_linear_infinite]"></div>
-
-                            <div className="w-32 h-32 rounded-full border border-primary/30 flex items-center justify-center relative shadow-[0_0_50px_rgba(14,165,233,0.2)] animate-[spin_20s_linear_infinite]">
-                                <div className="w-24 h-24 rounded-full border border-secondary/30 border-dashed"></div>
-                                <div className="absolute inset-0 border-t-2 border-accent/80 rounded-full animate-[spin_3s_cubic-bezier(0.5,0,0.5,1)_infinite]"></div>
-                                <div className="absolute inset-2 border-b-2 border-primary/50 rounded-full animate-[spin_5s_linear_infinite_reverse]"></div>
-                            </div>
-                            <div className="absolute bottom-3 right-3 text-[10px] text-primary/50 font-mono">
-                                TARGET ACQUIRED
-                            </div>
-                        </div>
+                    <div>
+                        <h1 className="text-sm font-bold tracking-widest uppercase text-white">Vantage</h1>
+                        <p className="text-[10px] text-zinc-500 tracking-wider">ORBITAL COMMAND</p>
                     </div>
                 </div>
-            )}
 
-            <footer className="absolute bottom-4 text-center text-[10px] tracking-widest text-muted-foreground/30 w-full uppercase">
-                Stardust Geocoder System // v1.0.0 // {new Date().getFullYear()}
-            </footer>
+                <div className="flex items-center gap-6">
+                    <div className="hidden md:flex gap-6 text-xs text-zinc-400 tracking-wide">
+                        <span className="hover:text-white cursor-pointer transition-colors duration-200">TELEMETRY</span>
+                        <span className="hover:text-white cursor-pointer transition-colors duration-200">ARCHIVE</span>
+                    </div>
+                    <a
+                        href="https://mutabie.ca"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hidden md:flex items-center gap-2 border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-white/10 transition-colors duration-75 rounded-md"
+                    >
+                        <span>Learn More</span>
+                        <ArrowRight className="h-3 w-3" />
+                    </a>
+                </div>
+            </header>
 
-            <style jsx global>{`
-          @keyframes scan {
-            0% { top: 0%; opacity: 0; }
-            10% { opacity: 1; }
-            90% { opacity: 1; }
-            100% { top: 100%; opacity: 0; }
-          }
-        `}</style>
+            {/* Main Grid Layout */}
+            <div className="mx-auto max-w-7xl grid grid-cols-1 md:grid-cols-12 grid-rows-[auto_auto_auto] gap-4">
+
+                {/* 1. Hero / Search Module (Left Large) */}
+                <BentoCard
+                    className="col-span-1 md:col-span-4 md:row-span-2 min-h-[400px]"
+                    title="Target Acquisition"
+                    icon={Crosshair}
+                >
+                    <div className="flex flex-col h-full p-6">
+                        <div className="mb-8">
+                            <h2 className="text-3xl font-light tracking-tight text-white mb-2">
+                                Locate any <br />
+                                <span className="text-zinc-500">global asset.</span>
+                            </h2>
+                            <p className="text-sm text-zinc-500 leading-relaxed max-w-[90%]">
+                                Precision geocoding capable of resolving human-readable addresses into decimal degree coordinates with sub-meter accuracy.
+                            </p>
+                        </div>
+
+                        <form onSubmit={handleSearch} className="relative mt-auto">
+                            <div className="group relative">
+                                <input
+                                    type="text"
+                                    value={query}
+                                    onChange={(e) => setQuery(e.target.value)}
+                                    placeholder="ENTER TARGET ADDRESS"
+                                    className="w-full bg-zinc-950/50 border border-white/10 p-4 pl-12 text-sm font-mono text-white placeholder:text-zinc-700 outline-none focus:border-orange-500/50 transition-colors duration-200 rounded-md"
+                                />
+                                <Terminal className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-600 group-focus-within:text-orange-500 transition-colors" />
+
+                                <button
+                                    type="submit"
+                                    disabled={loading}
+                                    className="absolute right-2 top-2 bottom-2 px-4 bg-white text-black font-semibold text-xs tracking-wider uppercase disabled:opacity-50 hover:bg-zinc-200 transition-colors duration-75 rounded-sm"
+                                >
+                                    {loading ? 'SCANNING' : 'LOCATE'}
+                                </button>
+                            </div>
+
+                            {error && (
+                                <div className="mt-4 flex items-center gap-2 text-xs text-red-400 font-mono bg-red-950/20 p-2 border border-red-900/50 rounded-md">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+                                    ERROR: {error}
+                                </div>
+                            )}
+                        </form>
+                    </div>
+                </BentoCard>
+
+                {/* 2. Visualization Core (Center Large - Animation) */}
+                <BentoCard
+                    className="col-span-1 md:col-span-5 md:row-span-2 min-h-[400px] relative group"
+                    headerAction={
+                        <div className="flex gap-1">
+                            <div className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse shadow-[0_0_5px_rgba(34,197,94,0.5)]" />
+                            <div className="h-1.5 w-1.5 rounded-full bg-zinc-700" />
+                            <div className="h-1.5 w-1.5 rounded-full bg-zinc-700" />
+                        </div>
+                    }
+                >
+                    <OrbitAnimation />
+
+                    {/* Overlay Stats */}
+                    <div className="absolute bottom-0 left-0 right-0 border-t border-white/10 bg-zinc-900/80 backdrop-blur-md p-4 flex justify-between items-center">
+                        <div className="flex flex-col">
+                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Network Status</span>
+                            <span className="font-mono text-xs text-green-500">OPTIMAL</span>
+                        </div>
+                        <div className="flex flex-col items-end">
+                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Latency</span>
+                            <span className="font-mono text-xs text-white">12ms</span>
+                        </div>
+                    </div>
+                </BentoCard>
+
+                {/* 3. Data Output (Right Vertical) */}
+                <BentoCard
+                    className="col-span-1 md:col-span-3 md:row-span-3"
+                    title="Telemetry Data"
+                    icon={Database}
+                >
+                    <div className="flex flex-col h-full">
+                        {result ? (
+                            <div className="flex flex-col h-full animate-in fade-in slide-in-from-right-4 duration-500">
+                                <div className="p-4 border-b border-white/5 bg-orange-500/5">
+                                    <span className="text-[10px] text-orange-400 uppercase tracking-widest block mb-1">Status</span>
+                                    <span className="text-xl font-bold text-white tracking-tight">LOCKED</span>
+                                </div>
+
+                                <div className="flex-1 overflow-y-auto">
+                                    <StatsRow label="LATITUDE" value={parseFloat(result.lat).toFixed(6)} />
+                                    <StatsRow label="LONGITUDE" value={parseFloat(result.lon).toFixed(6)} />
+                                    <StatsRow label="CLASS" value={result.type.toUpperCase()} />
+
+                                    <div className="p-4">
+                                        <span className="text-[10px] text-zinc-500 uppercase tracking-wider block mb-2">Raw Address</span>
+                                        <p className="text-xs text-zinc-300 font-mono leading-relaxed border-l-2 border-orange-500/30 pl-3">
+                                            {result.display_name}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="p-4 mt-auto border-t border-white/5">
+                                    <button
+                                        onClick={handleCopy}
+                                        className="w-full py-2 bg-orange-500 hover:bg-orange-400 text-black text-xs font-bold uppercase tracking-widest transition-colors duration-75 rounded-md shadow-[0_0_20px_-5px_rgba(249,115,22,0.4)] flex items-center justify-center gap-2"
+                                    >
+                                        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                                        {copied ? 'COPIED' : 'COPY COORDINATES'}
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col h-full items-center justify-center p-8 text-zinc-600 gap-4">
+                                <Scan className="h-12 w-12 opacity-20" />
+                                <p className="text-xs text-center font-mono leading-relaxed max-w-[150px]">
+                                    AWAITING INPUT STREAM...
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </BentoCard>
+
+                {/* 4. Bottom Info Tiles */}
+                <BentoCard className="col-span-1 md:col-span-3 p-6" title="System Load">
+                    <div className="p-4">
+                        <div className="text-2xl font-mono text-white mb-2">24%</div>
+                        <div className="w-full h-1 bg-zinc-800 rounded-full overflow-hidden">
+                            <div className="h-full w-[24%] bg-white/50" />
+                        </div>
+                    </div>
+                </BentoCard>
+
+                <BentoCard className="col-span-1 md:col-span-3 p-6" title="Active Nodes">
+                    <div className="p-4 flex items-baseline gap-2">
+                        <span className="text-2xl font-mono text-white">4</span>
+                        <span className="text-xs text-zinc-500">/ 12 REGIONS</span>
+                    </div>
+                </BentoCard>
+
+                <div className="col-span-1 md:col-span-3 flex items-center justify-center">
+                    <div className="text-[10px] text-zinc-600 uppercase tracking-[0.3em] flex gap-4 rotate-90 md:rotate-0">
+                        <span>EST. 2026</span>
+                        <span>//</span>
+                        <span>MUTABIE CANADA INC.</span>
+                    </div>
+                </div>
+
+            </div>
         </main>
     );
 }

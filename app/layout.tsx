@@ -1,13 +1,23 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { clsx } from "clsx";
 
-const inter = Inter({ subsets: ["latin"] });
+
+const inter = Inter({
+    subsets: ["latin"],
+    variable: "--font-inter",
+    display: 'swap',
+});
+
+const mono = JetBrains_Mono({
+    subsets: ["latin"],
+    variable: "--font-mono",
+    display: 'swap',
+});
 
 export const metadata: Metadata = {
-    title: "Stardust Geocoder",
-    description: "Convert any address on Earth to coordinates.",
+    title: "VANTAGE // ORBITAL",
+    description: "High-precision planetary coordinate locator system.",
 };
 
 export default function RootLayout({
@@ -16,10 +26,8 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en">
-            <body className={clsx(inter.className, "min-h-screen")}>
-                <div className="stars" />
-                <div className="stars-2" />
+        <html lang="en" className="dark">
+            <body className={`${inter.variable} ${mono.variable} min-h-screen bg-zinc-950 font-sans`}>
                 {children}
             </body>
         </html>
